@@ -1,13 +1,6 @@
 # reportoire
 All your test report are belong to us!
 
-
-```mermaid
-graph TD
-    Selenium
-
-```
-
 - XML files for testing
 - Parse XML to get Status(passed, failed, skipped, etc.), timestamps,
 - TODO research JUnit XML
@@ -43,3 +36,14 @@ users:
 component | O X O O O X
 component | X 0 0 0 0 0
 component | X X X 0 X 0
+
+JUnit XMLs are supported by:
+Se[Selenium]
+Pw[Playwright]
+Cr[Crypress]
+Xu[xUnit]
+Pm[Postman]
+Hs[Hoppscotch]
+Br[Bruno]
+Ju[JUnit]
+Pt[pytest]
