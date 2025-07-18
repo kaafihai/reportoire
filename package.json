@@ -1,0 +1,23 @@
+{
+  "name": "reportoire",
+  "version": "1.0.0",
+  "description": "All your report are belong to us!",
+  "homepage": "https://github.com/azan-n/reportoire#readme",
+  "bugs": {
+    "url": "https://github.com/azan-n/reportoire/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/azan-n/reportoire.git"
+  },
+  "license": "MIT",
+  "author": "",
+  "type": "commonjs",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "devDependencies": {
+    "typescript": "^5.8.3"
+  }
+}
