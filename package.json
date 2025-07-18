@@ -1,7 +1,7 @@
 {
   "name": "reportoire",
   "version": "1.0.0",
-  "description": "All your report are belong to us!",
+  "description": "All your report are belong to us :)",
   "homepage": "https://github.com/azan-n/reportoire#readme",
   "bugs": {
     "url": "https://github.com/azan-n/reportoire/issues"
@@ -11,7 +11,7 @@
     "url": "git+https://github.com/azan-n/reportoire.git"
   },
   "license": "MIT",
-  "author": "",
+  "author": "what-if team <3",
   "main": "index.js",
   "scripts": {
     "test": "vitest"
