@@ -45,7 +45,10 @@ function sum(iterable: Array<number>): number {
     return iterable.reduce((sum, value) => sum + value, 0);
 }
 
-export function aggregateField(suites: TestSuite[], field: 'tests' | 'failures' | 'errors' | 'skipped'): number {
+export const FIELD_NAMES = ['tests', 'failures', 'errors', 'skipped'] as const;
+type FieldNames = typeof FIELD_NAMES[number];
+
+export function aggregateField(suites: TestSuite[], field: FieldNames): number {
     switch (field) {
         case 'tests':
             return sum(
