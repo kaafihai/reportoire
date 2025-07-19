@@ -2,35 +2,6 @@ function castOrNull<T1, T2>(value: T1 | null, castFn: (v: T1) => T2): T2 | null 
     return value === null ? null : castFn(value);
 }
 
-type Root = {
-    name: string;
-    tests: number | null;
-    failures: number | null;
-    errors: number | null;
-    skipped: number | null;
-    assertions: number | null;
-    time: number | null;
-    timestamp: Date | null;
-
-    children: TestSuite[];
-}
-
-function rootFromElement(element: Element): Root {
-    let children = Array.from(element.children).filter(el => el.tagName === 'testsuite').map(suite => testSuiteFromElement(suite));
-
-    return {
-        name: element.getAttribute("name") || "Unnamed Root",
-        tests: castOrNull(element.getAttribute("tests"), parseInt),
-        failures: castOrNull(element.getAttribute("failures"), parseInt),
-        errors: castOrNull(element.getAttribute("errors"), parseInt),
-        skipped: castOrNull(element.getAttribute("skipped"), parseInt),
-        assertions: castOrNull(element.getAttribute("assertions"), parseInt),
-        time: castOrNull(element.getAttribute("time"), parseFloat),
-        timestamp: castOrNull(element.getAttribute("timestamp"), (v) => new Date(v)),
-        children
-    };
-}
-
 function sum(iterable: Array<number>): number {
     return iterable.reduce((sum, value) => sum + value, 0);
 }
@@ -196,9 +167,6 @@ export function parseJunit(xmlData: string) {
     const parser = new DOMParser();
     const xmlDoc = parser.parseFromString(xmlData, "application/xml");
 
-    const rootElement = xmlDoc.querySelector("testsuites");
-    if (!rootElement) {
-        throw new Error("Invalid XML format: No 'testsuites' element found.");
-    }
-    return rootFromElement(rootElement);
+    const rootElement = xmlDoc.querySelector("testsuites") || xmlDoc.documentElement;
+    return testSuiteFromElement(rootElement);
 }
