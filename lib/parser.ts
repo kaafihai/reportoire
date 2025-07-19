@@ -2,6 +2,45 @@ function castOrNull<T1, T2>(value: T1 | null, castFn: (v: T1) => T2): T2 | null 
     return value === null ? null : castFn(value);
 }
 
+type Base = {
+    name: string | null;
+    tests: number | null;
+    failures: number | null;
+    errors: number | null;
+    skipped: number | null;
+    assertions: number | null;
+    time: number | null;
+    timestamp: Date | null;
+}
+
+type TestSuite = Base & {
+    file: string | null;
+    properties: Record<string, string>;
+    systemOut: string | null;
+    systemErr: string | null;
+
+    children: TestSuite[];
+    testCases: TestCase[];
+}
+
+type TestCase = {
+    name: string | null;
+    className: string | null;
+    assertions: number | null;
+    time: number | null;
+    file: string | null;
+    line: number | null;
+
+    properties: Record<string, string>;
+
+    systemOut: string | null;
+    systemErr: string | null;
+
+    failure: Failure | null;
+    error: Error | null;
+    skipped: Skipped | null;
+};
+
 function sum(iterable: Array<number>): number {
     return iterable.reduce((sum, value) => sum + value, 0);
 }
@@ -21,37 +60,31 @@ export function aggregateField(suites: TestSuite[], field: 'tests' | 'failures' 
         case 'failures':
         case 'errors':
         case 'skipped':
-            let singularOfField = field.replace(/s$/, '');
+            const singularOfField = () => {
+                switch (field) {
+                    case 'errors':
+                        return 'error'
+                    case 'failures':
+                        return 'failure';
+                    case 'skipped':
+                        return 'skipped';
+                }
+            }
+
             return sum(
                 suites.map((suite) => {
                     if (suite[field] !== null) {
                         return suite[field];
                     } else {
                         return aggregateField(suite.children, field) +
-                            sum(suite.testCases.map((c) => c[singularOfField] !== null ? 1 : 0));
+                            sum(suite.testCases.map((c) => c[singularOfField()] !== null ? 1 : 0));
                     }
                 })
             );
     }
 }
 
-type TestSuite = {
-    name: string;
-    tests: number | null;
-    failures: number | null;
-    errors: number | null;
-    skipped: number | null;
-    assertions: number | null;
-    time: number | null;
-    timestamp: Date | null;
-    file: string | null;
-    properties: Record<string, string>;
-    systemOut: string | null;
-    systemErr: string | null;
 
-    children: TestSuite[];
-    testCases: TestCase[];
-}
 
 function propertiesFromElement(element: Element): Record<string, string> {
     const properties: Record<string, string> = {};
@@ -90,23 +123,7 @@ function testSuiteFromElement(element: Element): TestSuite {
     };
 }
 
-type TestCase = {
-    name: string;
-    className: string | null;
-    assertions: number | null;
-    time: number | null;
-    file: string | null;
-    line: number | null;
 
-    properties: Record<string, string>;
-
-    systemOut: string | null;
-    systemErr: string | null;
-
-    failure: Failure | null;
-    error: Error | null;
-    skipped: Skipped | null;
-};
 
 function testCaseFromElement(element: Element): TestCase {
     return {
