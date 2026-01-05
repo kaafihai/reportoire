@@ -47,3 +47,7 @@ Hs[Hoppscotch]
 Br[Bruno]
 Ju[JUnit]
 Pt[pytest]
+
+
+https://llg.cubic.org/docs/junit/
+https://github.com/nextest-rs/quick-junit/tree/main

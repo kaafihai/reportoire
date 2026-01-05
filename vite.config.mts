@@ -7,6 +7,15 @@ import tailwindcss from '@tailwindcss/vite'
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   assetsInclude: ['**/*.xml'],
+  optimizeDeps: {
+    exclude: ['@duckdb/duckdb-wasm'],
+    esbuildOptions: {
+      target: 'esnext'
+    }
+  },
+  worker: {
+    format: 'es'
+  },
   test: {
     environment: 'jsdom'
   }
