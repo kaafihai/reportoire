@@ -11,7 +11,6 @@
     "url": "git+https://github.com/azan-n/reportoire.git"
   },
   "license": "MIT",
-  "author": "what-if team <3",
   "main": "index.js",
   "scripts": {
     "dev": "vite",
@@ -23,7 +22,6 @@
     "@tailwindcss/vite": "^4.1.11",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
-    "saxes": "^6.0.0",
     "tailwindcss": "^4.1.11"
   },
   "devDependencies": {

@@ -1,22 +1,22 @@
 /// <reference types="vitest/config" />
-import { defineConfig } from 'vite'
-import react from '@vitejs/plugin-react'
-import tailwindcss from '@tailwindcss/vite'
+import { defineConfig } from "vite";
+import react from "@vitejs/plugin-react";
+import tailwindcss from "@tailwindcss/vite";
 
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react(), tailwindcss()],
-  assetsInclude: ['**/*.xml'],
+  assetsInclude: ["**/*.wasm"],
   optimizeDeps: {
-    exclude: ['@duckdb/duckdb-wasm'],
+    exclude: ["@duckdb/duckdb-wasm"],
     esbuildOptions: {
-      target: 'esnext'
-    }
+      target: "esnext",
+    },
   },
   worker: {
-    format: 'es'
+    format: "es",
   },
   test: {
-    environment: 'jsdom'
-  }
-})
+    environment: "jsdom",
+  },
+});
