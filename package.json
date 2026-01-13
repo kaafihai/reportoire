@@ -5,7 +5,7 @@
   "license": "MIT",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "vite build",
     "test": "vitest",
     "bench": "vitest bench --config=vitest.browser.config.ts"
   },

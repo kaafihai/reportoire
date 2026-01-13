@@ -8,7 +8,6 @@ import {
 import { Input } from "@kaafihai/react/components/input";
 import {
   DropdownMenu,
-  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,

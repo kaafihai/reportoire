@@ -7,7 +7,6 @@ import {
   CardContent,
   CardDescription,
   CardHeader,
-  CardTitle,
 } from "@kaafihai/react/components/card";
 import {
   Table,
@@ -112,14 +111,14 @@ function App() {
         {analytics && (
           <section className="space-y-8">
             <div className="grid grid-cols-2 xl:grid-cols-7 gap-4">
-              {[
+              {([
                 "totalFiles",
                 "totalTests",
                 "totalPassed",
                 "totalFailed",
                 "totalErrors",
                 "totalSkipped",
-              ].map((x) => {
+              ] satisfies (keyof Analytics)[]).map((x) => {
                 return (
                   <Card>
                     <CardHeader>
