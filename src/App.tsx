@@ -48,6 +48,7 @@ function App() {
         setError(`Failed to initialize analytics: ${err.message}`);
         setLoading(false);
       });
+    return () => {analyticsEngine.clear()}
   }, []);
 
   const handleFileUpload = async (
