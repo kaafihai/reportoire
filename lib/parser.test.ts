@@ -1,41 +1,29 @@
 import { describe, it, expect } from "vitest";
-import { parseJUnitXML } from "./parser";
+import { parseJUnitXML, parseXML } from "./parser";
 import { readdirSync, readFileSync } from "fs";
 import { join } from "path";
+import { EXPECTED_INVALID_FILES } from "../test/_meta";
 
-const TEST_DIR = join(__dirname, "../parser/test");
-
-// Files that are expected to be invalid/malformed or use different XML formats
-const EXPECTED_INVALID_FILES = new Set([
-  "invalid.xml",
-  "xunit-2.xml", // NUnit format, not JUnit
-  "xunit-2-2.xml", // NUnit format, not JUnit
-  "utf-16.xml", // UTF-16 encoding issues with readFileSync as utf-8
-  "complete_no_suite.xml", // Contains disallowed characters
-  "complete_no_suite_single_suite.xml", // Contains disallowed characters
-  "complete_no_suite_multi_cases.xml", // Contains disallowed characters
-  "complete_single_case_only.xml", // Contains disallowed characters
-  "complete_single_suite.xml", // Contains disallowed characters
-  "most_complex.xml", // Contains disallowed characters
-  "with_html.xml", // Contains disallowed characters
-  "class_not_classname.xml", // Uses 'class' attribute, selector issues
-  "duplicate_name_unique_classanme.xml", // Uses 'class' attribute, selector issues
-  "multi-name-unique-classname.xml", // Uses 'class' attribute, selector issues
-]);
+export const TEST_DIR = join(__dirname, "../test");
 
 describe("JUnit XML Parser", () => {
   // Get all XML files from the test directory
-  const xmlFiles = readdirSync(TEST_DIR).filter((file) => file.endsWith(".xml"));
+  const xmlFiles = readdirSync(TEST_DIR).filter((file) =>
+    file.endsWith(".xml"),
+  );
 
   describe("Valid XML files", () => {
-    const validFiles = xmlFiles.filter((file) => !EXPECTED_INVALID_FILES.has(file));
+    const validFiles = xmlFiles.filter(
+      (file) => !EXPECTED_INVALID_FILES.has(file),
+    );
 
     it.each(validFiles)("should parse %s without errors", (filename) => {
       const filepath = join(TEST_DIR, filename);
       const xmlContent = readFileSync(filepath, "utf-8");
 
       expect(() => {
-        const result = parseJUnitXML(xmlContent);
+        const doc = parseXML(xmlContent);
+        const result = parseJUnitXML(doc);
         expect(result).toBeDefined();
       }).not.toThrow();
     });
@@ -44,7 +32,8 @@ describe("JUnit XML Parser", () => {
   describe("Specific test cases", () => {
     it("should parse basic.xml correctly", () => {
       const xmlContent = readFileSync(join(TEST_DIR, "basic.xml"), "utf-8");
-      const result = parseJUnitXML(xmlContent);
+      const doc = parseXML(xmlContent);
+      const result = parseJUnitXML(doc);
 
       expect(result).toBeDefined();
       expect(result).toHaveProperty("testsuite");
@@ -57,7 +46,8 @@ describe("JUnit XML Parser", () => {
 
     it("should parse nested test suites", () => {
       const xmlContent = readFileSync(join(TEST_DIR, "basic.xml"), "utf-8");
-      const result = parseJUnitXML(xmlContent);
+      const doc = parseXML(xmlContent);
+      const result = parseJUnitXML(doc);
 
       if ("testsuite" in result && result.testsuite) {
         const authSuite = result.testsuite.find(
@@ -71,7 +61,8 @@ describe("JUnit XML Parser", () => {
 
     it("should parse test failures", () => {
       const xmlContent = readFileSync(join(TEST_DIR, "basic.xml"), "utf-8");
-      const result = parseJUnitXML(xmlContent);
+      const doc = parseXML(xmlContent);
+      const result = parseJUnitXML(doc);
 
       if ("testsuite" in result && result.testsuite) {
         const authSuite = result.testsuite.find(
@@ -83,25 +74,37 @@ describe("JUnit XML Parser", () => {
 
         expect(failedTest).toBeDefined();
         expect(failedTest?.failure).toBeDefined();
-        expect(failedTest?.failure?.[0].message).toBe("Assertion error message");
+        expect(failedTest?.failure?.[0].message).toBe(
+          "Assertion error message",
+        );
         expect(failedTest?.failure?.[0].type).toBe("AssertionError");
       }
     });
 
     it("should parse error_suite.xml with errors", () => {
-      const xmlContent = readFileSync(join(TEST_DIR, "error_suite.xml"), "utf-8");
-      const result = parseJUnitXML(xmlContent);
+      const xmlContent = readFileSync(
+        join(TEST_DIR, "error_suite.xml"),
+        "utf-8",
+      );
+      const doc = parseXML(xmlContent);
+      const result = parseJUnitXML(doc);
 
       expect(result).toBeDefined();
       if ("testcase" in result && result.testcase) {
-        const errorTests = result.testcase.filter((tc) => tc.error && tc.error.length > 0);
+        const errorTests = result.testcase.filter(
+          (tc) => tc.error && tc.error.length > 0,
+        );
         expect(errorTests.length).toBeGreaterThan(0);
       }
     });
 
     it("should parse skipped_suite.xml with skipped tests", () => {
-      const xmlContent = readFileSync(join(TEST_DIR, "skipped_suite.xml"), "utf-8");
-      const result = parseJUnitXML(xmlContent);
+      const xmlContent = readFileSync(
+        join(TEST_DIR, "skipped_suite.xml"),
+        "utf-8",
+      );
+      const doc = parseXML(xmlContent);
+      const result = parseJUnitXML(doc);
 
       expect(result).toBeDefined();
       if ("testcase" in result && result.testcase) {
@@ -117,7 +120,8 @@ describe("JUnit XML Parser", () => {
         join(TEST_DIR, "pytest_testcase_properties.xml"),
         "utf-8",
       );
-      const result = parseJUnitXML(xmlContent);
+      const doc = parseXML(xmlContent);
+      const result = parseJUnitXML(doc);
 
       expect(result).toBeDefined();
       if ("properties" in result && result.properties) {
@@ -131,7 +135,8 @@ describe("JUnit XML Parser", () => {
         join(TEST_DIR, "test-system-out.xml"),
         "utf-8",
       );
-      const result = parseJUnitXML(xmlContent);
+      const doc = parseXML(xmlContent);
+      const result = parseJUnitXML(doc);
 
       expect(result).toBeDefined();
       // Check if system-out or system-err exists in the result
@@ -142,8 +147,12 @@ describe("JUnit XML Parser", () => {
     });
 
     it("should handle multi-suite files", () => {
-      const xmlContent = readFileSync(join(TEST_DIR, "multi_suite.xml"), "utf-8");
-      const result = parseJUnitXML(xmlContent);
+      const xmlContent = readFileSync(
+        join(TEST_DIR, "multi_suite.xml"),
+        "utf-8",
+      );
+      const doc = parseXML(xmlContent);
+      const result = parseJUnitXML(doc);
 
       expect(result).toBeDefined();
       if ("testsuite" in result && result.testsuite) {
@@ -158,7 +167,8 @@ describe("JUnit XML Parser", () => {
       );
 
       expect(() => {
-        const result = parseJUnitXML(xmlContent);
+        const doc = parseXML(xmlContent);
+        const result = parseJUnitXML(doc);
         expect(result).toBeDefined();
       }).not.toThrow();
     });
@@ -170,14 +180,19 @@ describe("JUnit XML Parser", () => {
       );
 
       expect(() => {
-        const result = parseJUnitXML(xmlContent);
+        const doc = parseXML(xmlContent);
+        const result = parseJUnitXML(doc);
         expect(result).toBeDefined();
       }).not.toThrow();
     });
 
     it("should handle single testsuite as root element", () => {
-      const xmlContent = readFileSync(join(TEST_DIR, "passing_suite.xml"), "utf-8");
-      const result = parseJUnitXML(xmlContent);
+      const xmlContent = readFileSync(
+        join(TEST_DIR, "passing_suite.xml"),
+        "utf-8",
+      );
+      const doc = parseXML(xmlContent);
+      const result = parseJUnitXML(doc);
 
       expect(result).toBeDefined();
       expect(result).toHaveProperty("name");
@@ -203,7 +218,8 @@ describe("JUnit XML Parser", () => {
         }
 
         expect(() => {
-          parseJUnitXML(xmlContent);
+          const doc = parseXML(xmlContent);
+          parseJUnitXML(doc);
         }).toThrow();
       },
     );
@@ -216,7 +232,8 @@ describe("JUnit XML Parser", () => {
   <testsuite name="Empty" tests="0" failures="0" errors="0" />
 </testsuites>`;
 
-      const result = parseJUnitXML(emptyXML);
+      const doc = parseXML(emptyXML);
+      const result = parseJUnitXML(doc);
       expect(result).toBeDefined();
       if ("testsuite" in result && result.testsuite) {
         expect(result.testsuite[0].name).toBe("Empty");
@@ -230,7 +247,8 @@ describe("JUnit XML Parser", () => {
   <testcase name="test1" />
 </testsuite>`;
 
-      const result = parseJUnitXML(minimalXML);
+      const doc = parseXML(minimalXML);
+      const result = parseJUnitXML(doc);
       expect(result).toBeDefined();
       expect(result.name).toBe("Minimal");
       if ("testcase" in result && result.testcase) {
@@ -242,7 +260,8 @@ describe("JUnit XML Parser", () => {
 
     it("should throw on non-XML content", () => {
       expect(() => {
-        parseJUnitXML("not xml content");
+        const doc = parseXML("not xml");
+        parseJUnitXML(doc);
       }).toThrow();
     });
 
@@ -253,7 +272,8 @@ describe("JUnit XML Parser", () => {
 </wrongroot>`;
 
       expect(() => {
-        parseJUnitXML(wrongRoot);
+        const doc = parseXML(wrongRoot);
+        parseJUnitXML(doc);
       }).toThrow(/Unexpected root element/);
     });
   });

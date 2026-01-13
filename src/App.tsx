@@ -1,7 +1,32 @@
-import { useState, useEffect } from "react";
-import { parseJUnitXML } from "../lib/parser";
+import { useState, useEffect, useRef } from "react";
+import { parseJUnitXML, parseXML } from "../lib/parser";
 import type { TestSuite, TestSuites } from "../lib/parser.types";
 import { analyticsEngine, type Analytics } from "../lib/analytics";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@kaafihai/react/components/card";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@kaafihai/react/components/table";
+import {
+  ChartContainer,
+  ChartTooltip,
+  ChartTooltipContent,
+} from "@kaafihai/react/components/chart";
+import { Spinner } from "@kaafihai/react/components/spinner";
+import { Bar, BarChart, XAxis, YAxis } from "recharts";
+import { FilterDialog } from "./components/FilterDialog";
+import { Button } from "@kaafihai/react/components/button";
+import { FileSearchIcon, XIcon } from "@phosphor-icons/react";
 
 function App() {
   const [loading, setLoading] = useState(false);
@@ -10,6 +35,10 @@ function App() {
     [],
   );
   const [analytics, setAnalytics] = useState<Analytics | null>(null);
+  const [filterDialogData, setFilterDialogData] = useState<
+    { name?: string; suite?: string; status?: string } | undefined
+  >(undefined);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     setLoading(true);
@@ -36,7 +65,8 @@ function App() {
 
       for (const file of Array.from(files)) {
         const text = await file.text();
-        const json = parseJUnitXML(text);
+        const doc = parseXML(text);
+        const json = parseJUnitXML(doc);
         if (json) {
           results.push(json);
         }
@@ -63,117 +93,65 @@ function App() {
 
   return (
     <>
-      <header className="border-b py-4 px-6 bg-gray-50">
-        <div className="text-lg font-mono font-semibold">reportoire</div>
-        <div className="text-xs text-gray-600 mt-1"> JUnit Analytics</div>
+      <header className="flex items-center justify-between border-b pb-4">
+        <h1 className="font-mono text-2xl tracking-tighter">reportoire</h1>
+        {parseResults.length > 0 && !loading && (
+          <div className="flex justify-end gap-4">
+            <Button onClick={() => setFilterDialogData({})}>
+              <FileSearchIcon /> Search
+            </Button>
+            <Button onClick={clearData}>
+              <XIcon />
+              Clear All
+            </Button>
+          </div>
+        )}
       </header>
 
-      <main className="py-8 px-6 max-w-7xl mx-auto">
-        {/* File Upload Section */}
-        <section className="mb-8">
-          <div className="flex items-center justify-between mb-2">
-            <label className="block text-sm font-medium text-gray-700">
-              Upload XML File(s)
-            </label>
-            {parseResults.length > 0 && (
-              <button
-                onClick={clearData}
-                className="text-sm text-red-600 hover:text-red-700 font-medium"
-              >
-                Clear All
-              </button>
-            )}
-          </div>
-          <input
-            type="file"
-            accept=".xml,text/xml,application/xml"
-            multiple
-            onChange={handleFileUpload}
-            disabled={loading}
-            className="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 disabled:opacity-50 disabled:cursor-not-allowed"
-          />
-
-          {error && (
-            <div className="mt-4 p-4 bg-red-50 border border-red-200 rounded-md text-red-700 text-sm">
-              <strong>Error:</strong> {error}
-            </div>
-          )}
-
-          {loading && (
-            <div className="mt-4 p-4 bg-blue-50 border border-blue-200 rounded-md text-blue-700 text-sm">
-              <strong>Processing...</strong> Analyzing test results
-            </div>
-          )}
-        </section>
-
-        {/* Analytics Dashboard */}
+      <main className="mx-auto my-8">
         {analytics && (
-          <section className="mb-8 space-y-6">
-            <h2 className="text-2xl font-semibold">Analytics</h2>
-
-            {/* Summary Cards */}
-            <div className="grid grid-cols-2 md:grid-cols-6 gap-4">
-              <div className="bg-blue-50 p-4 rounded-lg border border-blue-200 shadow-sm">
-                <div className="text-sm text-blue-800">Files</div>
-                <div className="text-2xl font-bold text-blue-700">
-                  {analytics.totalFiles}
-                </div>
-              </div>
-              <div className="bg-white p-4 rounded-lg border shadow-sm">
-                <div className="text-sm text-gray-600">Total Tests</div>
-                <div className="text-2xl font-bold">{analytics.totalTests}</div>
-              </div>
-              <div className="bg-green-50 p-4 rounded-lg border border-green-200 shadow-sm">
-                <div className="text-sm text-green-800">Passed</div>
-                <div className="text-2xl font-bold text-green-700">
-                  {analytics.totalPassed}
-                </div>
-              </div>
-              <div className="bg-red-50 p-4 rounded-lg border border-red-200 shadow-sm">
-                <div className="text-sm text-red-800">Failed</div>
-                <div className="text-2xl font-bold text-red-700">
-                  {analytics.totalFailed}
-                </div>
-              </div>
-              <div className="bg-yellow-50 p-4 rounded-lg border border-yellow-200 shadow-sm">
-                <div className="text-sm text-yellow-800">Errors</div>
-                <div className="text-2xl font-bold text-yellow-700">
-                  {analytics.totalErrors}
-                </div>
-              </div>
-              <div className="bg-gray-50 p-4 rounded-lg border border-gray-200 shadow-sm">
-                <div className="text-sm text-gray-800">Skipped</div>
-                <div className="text-2xl font-bold text-gray-700">
-                  {analytics.totalSkipped}
-                </div>
-              </div>
-            </div>
-
-            {/* Pass Rate */}
-            <div className="bg-white p-6 rounded-lg border shadow-sm">
-              <h3 className="text-lg font-semibold mb-4">Pass Rate</h3>
-              <div className="flex items-center gap-4">
-                <div className="flex-1 bg-gray-200 rounded-full h-4">
-                  <div
-                    className="bg-green-500 h-4 rounded-full transition-all"
-                    style={{ width: `${analytics.passRate}%` }}
-                  />
-                </div>
-                <div className="text-2xl font-bold">
-                  {analytics.passRate.toFixed(1)}%
-                </div>
-              </div>
+          <section className="space-y-8">
+            <div className="grid grid-cols-2 xl:grid-cols-7 gap-4">
+              {[
+                "totalFiles",
+                "totalTests",
+                "totalPassed",
+                "totalFailed",
+                "totalErrors",
+                "totalSkipped",
+              ].map((x) => {
+                return (
+                  <Card>
+                    <CardHeader>
+                      <CardDescription>
+                        {x.replace("total", "")}
+                      </CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      <h2>{Intl.NumberFormat().format(analytics[x])}</h2>
+                    </CardContent>
+                  </Card>
+                );
+              })}
+              {/* Pass Rate */}
+              <Card>
+                <CardHeader>
+                  <CardDescription>Pass Rate</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <h2>
+                    {analytics.passRate.toFixed(1)}
+                    <span className="text-sm">%</span>
+                  </h2>
+                </CardContent>
+              </Card>
             </div>
 
             {/* Flaky Tests */}
             {analytics.flakyTests.length > 0 && (
-              <div className="bg-white p-6 rounded-lg border shadow-sm">
-                <h3 className="text-lg font-semibold mb-4">
-                  Flaky Tests ({analytics.flakyTests.length})
-                </h3>
-                <p className="text-sm text-gray-600 mb-4">
-                  Tests with inconsistent results across multiple files
-                </p>
+              <Card>
+                <h3>Flaky Tests ({analytics.flakyTests.length})</h3>
+                <p>Tests with inconsistent results across multiple files</p>
                 <div className="space-y-2">
                   {analytics.flakyTests.map((test, idx) => (
                     <div
@@ -198,7 +176,9 @@ function App() {
                           </span>
                         )}
                         {test.failCount > 0 && (
-                          <span className="text-red-600">✗ {test.failCount}</span>
+                          <span className="text-red-600">
+                            ✗ {test.failCount}
+                          </span>
                         )}
                         {test.errorCount > 0 && (
                           <span className="text-yellow-600">
@@ -209,95 +189,137 @@ function App() {
                     </div>
                   ))}
                 </div>
-              </div>
+              </Card>
             )}
 
             {/* Slowest Tests */}
             {analytics.slowestTests.length > 0 && (
-              <div className="bg-white p-6 rounded-lg border shadow-sm">
-                <h3 className="text-lg font-semibold mb-4">
-                  Slowest Tests (Top 10)
-                </h3>
-                <div className="space-y-2">
-                  {analytics.slowestTests.map((test, idx) => (
-                    <div
-                      key={idx}
-                      className="flex justify-between items-center py-2 border-b last:border-b-0"
+              <Card>
+                <CardHeader>
+                  <CardDescription>Slow Tests</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <ChartContainer
+                    config={{
+                      time: {
+                        label: "Time (seconds)",
+                        color: "hsl(var(--chart-1))",
+                      },
+                    }}
+                    className="h-[300px] w-full"
+                  >
+                    <BarChart
+                      accessibilityLayer
+                      data={analytics.slowestTests.map((test) => ({
+                        name: test.name,
+                        time: test.time,
+                        classname: test.classname,
+                      }))}
+                      layout="vertical"
+                      margin={{ left: 0, right: 0 }}
                     >
-                      <div className="flex-1">
-                        <div className="font-medium text-sm">{test.name}</div>
-                        {test.classname && (
-                          <div className="text-xs text-gray-500">
-                            {test.classname}
-                          </div>
-                        )}
-                      </div>
-                      <div className="font-mono text-sm font-semibold text-orange-600">
-                        {test.time.toFixed(3)}s
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
+                      <XAxis type="number" />
+                      <YAxis
+                        type="category"
+                        dataKey="name"
+                        width={1}
+                        tick={{ fontSize: 0 }}
+                      />
+                      <ChartTooltip content={<ChartTooltipContent />} />
+                      <Bar
+                        dataKey="time"
+                        fill="var(--color-primary-200)"
+                        onClick={(data: any) => {
+                          setFilterDialogData({ name: data.name });
+                        }}
+                        style={{ cursor: "pointer" }}
+                      />
+                    </BarChart>
+                  </ChartContainer>
+                </CardContent>
+              </Card>
             )}
 
             {/* Suite Statistics */}
             {analytics.suiteStats.length > 0 && (
-              <div className="bg-white p-6 rounded-lg border shadow-sm">
-                <h3 className="text-lg font-semibold mb-4">Test Suite Stats</h3>
-                <div className="overflow-x-auto">
-                  <table className="w-full text-sm">
-                    <thead>
-                      <tr className="border-b">
-                        <th className="text-left py-2 px-4 font-semibold">
-                          Suite
-                        </th>
-                        <th className="text-right py-2 px-4 font-semibold">
-                          Tests
-                        </th>
-                        <th className="text-right py-2 px-4 font-semibold">
-                          Failures
-                        </th>
-                        <th className="text-right py-2 px-4 font-semibold">
-                          Errors
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody>
+              <Card>
+                <CardHeader>
+                  <CardDescription>Test Suites</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <Table className="w-full">
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Suite</TableHead>
+                        <TableHead>Tests</TableHead>
+                        <TableHead>Failures</TableHead>
+                        <TableHead>Errors</TableHead>
+                        <TableHead>File ID</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
                       {analytics.suiteStats.map((suite, idx) => (
-                        <tr key={idx} className="border-b last:border-b-0">
-                          <td className="py-2 px-4">{suite.suite}</td>
-                          <td className="py-2 px-4 text-right font-mono">
-                            {suite.tests}
-                          </td>
-                          <td className="py-2 px-4 text-right font-mono text-red-600">
-                            {suite.failures}
-                          </td>
-                          <td className="py-2 px-4 text-right font-mono text-yellow-600">
-                            {suite.errors}
-                          </td>
-                        </tr>
+                        <TableRow key={idx}>
+                          <TableCell>{suite.suite}</TableCell>
+                          <TableCell>{suite.tests}</TableCell>
+                          <TableCell>{suite.failures}</TableCell>
+                          <TableCell>{suite.errors}</TableCell>
+                          <TableCell>{suite.file_id}</TableCell>
+                        </TableRow>
                       ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
+                    </TableBody>
+                  </Table>
+                </CardContent>
+              </Card>
             )}
           </section>
         )}
 
-        {/* Empty State */}
-        {parseResults.length === 0 && !loading && (
-          <div className="text-center py-12">
-            <div className="text-6xl mb-4">📊</div>
-            <h3 className="text-xl font-semibold text-gray-700 mb-2">
-              No test results yet
-            </h3>
-            <p className="text-gray-600">
-              Upload JUnit XML files to start analyzing your test results
-            </p>
+        {/* Loading */}
+        {loading && (
+          <div className="h-96 flex justify-center items-center">
+            <Spinner />
           </div>
         )}
+
+        {error && (
+          <div className="h-96 bg-foreground/10 flex justify-center items-center">
+            <strong>Error:</strong> {error}
+          </div>
+        )}
+
+        {/* Empty State */}
+        {parseResults.length === 0 && !loading && (
+          <Button
+            className="h-96 w-full justify-center"
+            onClick={() => fileInputRef.current?.click()}
+            disabled={loading}
+          >
+            <span className="flex flex-col items-center justify-center py-12">
+              <h3>No reports yet</h3>
+              <p className="opacity-80 font-normal mt-2">
+                Click here to upload JUnit format XML files to start analyzing
+                your test results
+              </p>
+            </span>
+
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".xml,text/xml,application/xml"
+              multiple
+              onChange={handleFileUpload}
+              disabled={loading}
+              className="hidden"
+            />
+          </Button>
+        )}
+
+        {/* Filter Dialog */}
+        <FilterDialog
+          initialData={filterDialogData}
+          onClose={() => setFilterDialogData(undefined)}
+        />
       </main>
     </>
   );

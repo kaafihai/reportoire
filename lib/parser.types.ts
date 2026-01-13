@@ -1,6 +1,7 @@
 /**
  * TypeScript types for JUnit XML test results
  * Based on: https://github.com/jenkinsci/xunit-plugin/blob/master/src/main/resources/org/jenkinsci/plugins/xunit/types/model/xsd/junit-10.xsd
+ * Also supports Apache Maven Surefire XSD version 3.0.2
  */
 
 /**
@@ -10,14 +11,22 @@
 export type JunitSurefireTime = string;
 
 /**
- * Rerun type used for rerun failures/errors and flaky failures/errors
- * Mixed content type - can contain text and/or child elements
+ * Rerun type used for rerun failures and flaky failures/errors
+ * Contains stackTrace (required) and optional system-out/system-err elements
  */
-export type Rerun = TestCaseType & {
-  type: string;
-  stackTrace?: string;
+export type Rerun = {
+  message?: string;
+  type?: string;
+  stackTrace?: string; // required in XSD sequence
   "system-out"?: string;
   "system-err"?: string;
+};
+
+/**
+ * Empty rerun error type (has no content in XSD)
+ */
+export type RerunError = {
+  // Empty complexType in XSD
 };
 
 /**
@@ -32,46 +41,46 @@ export type TestCaseType = {
 /**
  * Property key-value pair
  */
-export interface Property {
+export type Property = {
   name: string; // required attribute
   value: string; // required attribute
-}
+};
 
 /**
  * Collection of properties
  */
-export interface Properties {
+export type Properties = {
   property?: Property[];
-}
+};
 
 /**
  * Individual test case
  */
-export interface TestCase {
+export type TestCase = {
   // Required attributes
   name: string;
+  time?: string; // required in Maven Surefire XSD 3.0.2
 
   // Optional attributes
-  time?: string;
   classname?: string;
   group?: string;
 
   // Child elements - all optional, can appear multiple times
-  skipped?: TestCaseType[];
-  error?: TestCaseType[];
-  failure?: TestCaseType[];
-  rerunFailure?: Rerun[];
-  rerunError?: Rerun[];
-  flakyFailure?: Rerun[];
-  flakyError?: Rerun[];
+  skipped?: TestCaseType[]; // maxOccurs="1" in XSD, but array allows 0-1
+  error?: TestCaseType[]; // maxOccurs="1" in XSD, but array allows 0-1
+  failure?: TestCaseType[]; // maxOccurs="unbounded"
+  rerunFailure?: Rerun[]; // maxOccurs="unbounded"
+  rerunError?: RerunError[]; // maxOccurs="unbounded", empty complexType
+  flakyFailure?: Rerun[]; // maxOccurs="unbounded"
+  flakyError?: Rerun[]; // maxOccurs="unbounded"
   "system-out"?: string[];
   "system-err"?: string[];
-}
+};
 
 /**
  * Test suite containing test cases and/or nested test suites
  */
-export interface TestSuite {
+export type TestSuite = {
   // Required attributes
   name: string;
   tests: string;
@@ -81,7 +90,7 @@ export interface TestSuite {
   // Optional attributes
   group?: string;
   time?: JunitSurefireTime;
-  skipped?: string;
+  skipped?: string; // required in Maven Surefire XSD 3.0.2, optional for compatibility
   timestamp?: string;
   hostname?: string;
   id?: string;
@@ -97,12 +106,12 @@ export interface TestSuite {
   testcase?: TestCase[];
   "system-out"?: string[];
   "system-err"?: string[];
-}
+};
 
 /**
  * Root element containing multiple test suites
  */
-export interface TestSuites {
+export type TestSuites = {
   // Optional attributes
   name?: string;
   time?: JunitSurefireTime;
@@ -112,4 +121,4 @@ export interface TestSuites {
 
   // Child elements
   testsuite?: TestSuite[];
-}
+};

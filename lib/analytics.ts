@@ -27,6 +27,7 @@ export interface Analytics {
   slowestTests: Array<{ name: string; time: number; classname?: string }>;
   suiteStats: Array<{
     suite: string;
+    file_id: number;
     tests: number;
     failures: number;
     errors: number;
@@ -48,74 +49,44 @@ class AnalyticsEngine {
   async initialize() {
     const bundle = await duckdb.selectBundle(MANUAL_BUNDLES);
     const worker = new Worker(bundle.mainWorker!);
-    const logger = new duckdb.ConsoleLogger();
+    const logger = new duckdb.ConsoleLogger(4);
     this.db = new duckdb.AsyncDuckDB(logger, worker);
 
     await this.db.instantiate(bundle.mainModule, bundle.pthreadWorker);
     this.conn = await this.db.connect();
-
-    // Create tables
-    await this.conn.query(`
-      CREATE TABLE IF NOT EXISTS test_suites (
-        id INTEGER,
-        file_id INTEGER,
-        name VARCHAR,
-        tests INTEGER,
-        failures INTEGER,
-        errors INTEGER,
-        skipped INTEGER,
-        time DOUBLE
-      )
-    `);
-
-    await this.conn.query(`
-      CREATE TABLE IF NOT EXISTS test_cases (
-        id INTEGER,
-        file_id INTEGER,
-        suite_name VARCHAR,
-        name VARCHAR,
-        classname VARCHAR,
-        time DOUBLE,
-        status VARCHAR,
-        failure_message VARCHAR,
-        error_message VARCHAR,
-        skipped_message VARCHAR
-      )
-    `);
   }
 
   async loadData(results: (TestSuite | TestSuites)[]) {
-    if (!this.conn) throw new Error("Database not initialized");
+    if (!this.db || !this.conn) throw new Error("Database not initialized");
 
-    // Clear existing data
-    await this.conn.query("DELETE FROM test_suites");
-    await this.conn.query("DELETE FROM test_cases");
+    await this.conn.query("DROP TABLE IF EXISTS test_suites");
+    await this.conn.query("DROP TABLE IF EXISTS test_cases");
 
-    let suiteId = 0;
+    const suites: any[] = [];
+    const testCases: any[] = [];
     let caseId = 0;
 
-    const insertSuite = async (
+    const processSuite = (
       suite: TestSuite,
       fileId: number,
       parentName?: string,
     ) => {
       const suiteName = parentName ? `${parentName}.${suite.name}` : suite.name;
-      suiteId++;
+      const suiteIdentifier = suite.timestamp || `file${fileId}`;
+      const uniqueSuiteId = `${suiteName}-${suiteIdentifier}`;
 
-      await this.conn!.query(`
-        INSERT INTO test_suites VALUES (
-          ${suiteId},
-          ${fileId},
-          '${suiteName.replace(/'/g, "''")}',
-          ${parseInt(suite.tests) || 0},
-          ${parseInt(suite.failures) || 0},
-          ${parseInt(suite.errors) || 0},
-          ${parseInt(suite.skipped || "0")},
-          ${parseFloat(suite.time || "0")}
-        )
-      `);
+      suites.push({
+        id: uniqueSuiteId,
+        file_id: fileId,
+        name: suiteName,
+        tests: parseInt(suite.tests) || 0,
+        failures: parseInt(suite.failures) || 0,
+        errors: parseInt(suite.errors) || 0,
+        skipped: parseInt(suite.skipped || "0"),
+        time: parseFloat(suite.time || "0"),
+      });
 
-      // Insert test cases
+      // Process test cases
       if (suite.testcase) {
         for (const testcase of suite.testcase) {
           caseId++;
@@ -128,7 +99,9 @@ class AnalyticsEngine {
                 : "passed";
 
           const failureMsg =
-            testcase.failure?.[0]?.message || testcase.failure?.[0]?._text || "";
+            testcase.failure?.[0]?.message ||
+            testcase.failure?.[0]?._text ||
+            "";
           const errorMsg =
             testcase.error?.[0]?.message || testcase.error?.[0]?._text || "";
           const skippedMsg =
@@ -136,27 +109,25 @@ class AnalyticsEngine {
             testcase.skipped?.[0]?._text ||
             "";
 
-          await this.conn!.query(`
-            INSERT INTO test_cases VALUES (
-              ${caseId},
-              ${fileId},
-              '${suiteName.replace(/'/g, "''")}',
-              '${testcase.name.replace(/'/g, "''")}',
-              '${(testcase.classname || "").replace(/'/g, "''")}',
-              ${parseFloat(testcase.time || "0")},
-              '${status}',
-              '${failureMsg.replace(/'/g, "''")}',
-              '${errorMsg.replace(/'/g, "''")}',
-              '${skippedMsg.replace(/'/g, "''")}'
-            )
-          `);
+          testCases.push({
+            id: caseId,
+            file_id: fileId,
+            suite_name: suiteName,
+            name: testcase.name,
+            classname: testcase.classname || "",
+            time: parseFloat(testcase.time || "0"),
+            status,
+            failure_message: failureMsg,
+            error_message: errorMsg,
+            skipped_message: skippedMsg,
+          });
         }
       }
 
       // Process nested test suites
       if (suite.testsuite) {
         for (const nestedSuite of suite.testsuite) {
-          await insertSuite(nestedSuite, fileId, suiteName);
+          processSuite(nestedSuite, fileId, suiteName);
         }
       }
     };
@@ -166,11 +137,33 @@ class AnalyticsEngine {
       const result = results[fileId];
       if ("testsuite" in result && result.testsuite) {
         for (const suite of result.testsuite) {
-          await insertSuite(suite, fileId);
+          processSuite(suite, fileId);
         }
       } else {
-        await insertSuite(result as TestSuite, fileId);
+        processSuite(result as TestSuite, fileId);
       }
+    }
+
+    // Batch insert suites
+    if (suites.length > 0) {
+      await this.db!.registerFileText(
+        "test_suites.json",
+        JSON.stringify(suites),
+      );
+      await this.conn.insertJSONFromPath("test_suites.json", {
+        name: "test_suites",
+      });
+    }
+
+    // Batch insert test cases
+    if (testCases.length > 0) {
+      await this.db!.registerFileText(
+        "test_cases.json",
+        JSON.stringify(testCases),
+      );
+      await this.conn.insertJSONFromPath("test_cases.json", {
+        name: "test_cases",
+      });
     }
   }
 
@@ -212,11 +205,12 @@ class AnalyticsEngine {
     const suiteResult = await this.conn.query(`
       SELECT
         suite_name as suite,
+        file_id,
         COUNT(*) as tests,
         SUM(CASE WHEN status = 'failed' THEN 1 ELSE 0 END) as failures,
         SUM(CASE WHEN status = 'error' THEN 1 ELSE 0 END) as errors
       FROM test_cases
-      GROUP BY suite_name
+      GROUP BY suite_name, file_id
       ORDER BY tests DESC
     `);
 
@@ -251,6 +245,7 @@ class AnalyticsEngine {
       })),
       suiteStats: suiteResult.toArray().map((row: any) => ({
         suite: row.suite,
+        file_id: Number(row.file_id),
         tests: Number(row.tests),
         failures: Number(row.failures),
         errors: Number(row.errors),
@@ -264,6 +259,67 @@ class AnalyticsEngine {
         errorCount: Number(row.error_count),
       })),
     };
+  }
+
+  async getFilterOptions(): Promise<{
+    statuses: string[];
+    suites: string[];
+  }> {
+    if (!this.conn) throw new Error("Database not initialized");
+
+    const statusResult = await this.conn.query(
+      `SELECT DISTINCT status FROM test_cases ORDER BY status`,
+    );
+    const suiteResult = await this.conn.query(
+      `SELECT DISTINCT suite_name FROM test_cases ORDER BY suite_name`,
+    );
+
+    return {
+      statuses: statusResult.toArray().map((row: any) => row.status),
+      suites: suiteResult.toArray().map((row: any) => row.suite_name),
+    };
+  }
+
+  async filterTests(filters: {
+    status?: string;
+    suite?: string;
+    name?: string;
+  }): Promise<
+    Array<{
+      name: string;
+      classname: string;
+      suite_name: string;
+      status: string;
+      time: number;
+      file_id: number;
+    }>
+  > {
+    if (!this.conn) throw new Error("Database not initialized");
+
+    const conditions: string[] = [];
+    if (filters.status) {
+      conditions.push(`status = '${filters.status.replace(/'/g, "''")}'`);
+    }
+    if (filters.suite) {
+      conditions.push(`suite_name = '${filters.suite.replace(/'/g, "''")}'`);
+    }
+    if (filters.name) {
+      conditions.push(`name ILIKE '%${filters.name.replace(/'/g, "''")}%'`);
+    }
+
+    const whereClause =
+      conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
+    const query = `SELECT name, classname, suite_name, status, time, file_id FROM test_cases ${whereClause} ORDER BY name`;
+
+    const result = await this.conn.query(query);
+    return result.toArray().map((row: any) => ({
+      name: row.name,
+      classname: row.classname,
+      suite_name: row.suite_name,
+      status: row.status,
+      time: Number(row.time),
+      file_id: Number(row.file_id),
+    }));
   }
 
   async clear() {

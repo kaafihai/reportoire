@@ -1,1 +1,12 @@
-@import "tailwindcss";
+@import "@kaafihai/react";
+@source '../node_modules/@kaafihai/react';
+
+:root {
+    --primary-hue: 220;
+}
+
+@layer base {
+    * {
+        @apply font-sans;
+    }
+}

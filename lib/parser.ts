@@ -11,9 +11,8 @@ import type {
 /**
  * Parse JUnit XML string into typed objects
  */
-export function parseJUnitXML(xmlString: string): TestSuites | TestSuite {
-  const parser = new DOMParser();
-  const doc = parser.parseFromString(xmlString, "text/xml");
+export function parseJUnitXML(doc: Document): TestSuites | TestSuite {
+  // const doc = parseXML(xmlString);
 
   // Check for parsing errors
   const parserError = doc.querySelector("parsererror");
@@ -30,6 +29,12 @@ export function parseJUnitXML(xmlString: string): TestSuites | TestSuite {
   } else {
     throw new Error(`Unexpected root element: ${root.tagName}`);
   }
+}
+
+export function parseXML(xmlString: string) {
+  const parser = new DOMParser();
+  const doc = parser.parseFromString(xmlString, "text/xml");
+  return doc;
 }
 
 function parseTestSuites(element: Element): TestSuites {
@@ -283,6 +288,7 @@ function parseRerunType(element: Element): Rerun {
 
   // Get text content (mixed content support)
   const textContent = getDirectTextContent(element);
+  // @ts-expect-error
   if (textContent) rerun._text = textContent;
 
   if (element.hasAttribute("message"))
